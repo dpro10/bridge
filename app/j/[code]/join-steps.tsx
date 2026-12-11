@@ -79,7 +79,9 @@ export function JoinSteps({
       ) : (
         <div className={clsx("mt-8 rounded-2xl border border-line bg-card p-5 sm:p-7", device === null && "opacity-0")}>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-bold">Three steps on this {NAMES[system]}</h2>
+            <h2 className="text-lg font-bold">
+              Three steps on {system === device ? "this" : system === "mac" ? "a" : ""} {NAMES[system]}
+            </h2>
             <div role="tablist" aria-label="Choose your computer" className="flex rounded-xl bg-paper-2 p-1 text-sm">
               {(Object.keys(NAMES) as System[]).map((s) => (
                 <button
@@ -112,7 +114,7 @@ export function JoinSteps({
               <div className="min-w-0 flex-1">
                 <p className="font-semibold">Copy this line, paste it there, and press {enter}</p>
                 <div className="mt-3">
-                  <CodeLine text={line} what={`the ${NAMES[system]} line`} />
+                  <CodeLine key={system} text={line} what={`the ${NAMES[system]} line`} />
                 </div>
               </div>
             </li>
