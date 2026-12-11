@@ -177,6 +177,13 @@ export function AddComputerCard({
               </p>
               <div className="mt-3 space-y-3">
                 <div>
+                  <p className="mb-1.5 text-[13px] font-semibold text-ink-2">
+                    Send this link. It shows the steps for their computer.
+                  </p>
+                  <CodeLine text={`${origin}/j/${formatCode(shownCode)}`} what="the invite link" size="sm" />
+                </div>
+                <p className="pt-1 text-[13px] font-semibold text-muted">Or send the line for their computer:</p>
+                <div>
                   <p className="mb-1.5 text-[13px] font-semibold text-ink-2">Mac or Linux, in Terminal</p>
                   <CodeLine text={lines.unix} what="the Mac or Linux line" size="sm" />
                 </div>

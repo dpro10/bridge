@@ -576,6 +576,8 @@ async function callTool(owner: Owner, name: string, args: Record<string, unknown
       content: [
         text(
           `${scope}\n\n` +
+            `Easiest: send this link. It shows the right steps for their computer:\n  ${SITE}/j/${shown}\n\n` +
+            `Or send the line for their computer.\n` +
             `Mac or Linux (paste into Terminal):\n  curl -fsSL ${SITE}/install.sh | sh -s ${shown}\n\n` +
             `Windows (paste into PowerShell):\n  $env:BRIDGE_CODE='${shown}'; irm ${SITE}/install.ps1 | iex\n\n` +
             `Bridge stays on while that window is open. Each person sees a popup for every request. New computers appear in list_computers once they join.`,
