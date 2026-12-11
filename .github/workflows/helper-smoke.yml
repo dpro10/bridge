@@ -1,0 +1,53 @@
+# Installs the published helper on a fresh Windows and Linux machine, joins with a code,
+# and answers requests for a few minutes so the server can test every kind of request.
+# Run: gh workflow run helper-smoke.yml -f code=ABCD-EFGH  (a room code with at least 2 uses)
+name: helper smoke test
+
+on:
+  workflow_dispatch:
+    inputs:
+      code:
+        description: Room code to join with
+        required: true
+      minutes:
+        description: How long each helper stays on
+        default: "6"
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Install with the published script (no code, so it only installs)
+        run: curl -fsSL https://bridgeai-app.vercel.app/install.sh | sh
+      - name: Join and answer requests (terminal approvals, Always allow on the first)
+        env:
+          BRIDGE_APPROVE: terminal
+        run: |
+          echo "hello from linux" > ~/note.txt
+          (while true; do echo a; sleep 1; done) | timeout $(( ${{ inputs.minutes }} * 60 )) ~/.bridge/bin/bridge join "${{ inputs.code }}" --name "GitHub Linux" --person "CI" --approve terminal || true
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Install with the published script (no code, so it only installs)
+        shell: powershell
+        run: irm https://bridgeai-app.vercel.app/install.ps1 | iex
+      - name: Join and answer requests (terminal approvals, Always allow on the first)
+        shell: powershell
+        env:
+          BRIDGE_APPROVE: terminal
+        run: |
+          Set-Content -Path "$env:USERPROFILE\note.txt" -Value "hello from windows"
+          $exe = "$env:USERPROFILE\.bridge\bin\bridge.exe"
+          $psi = New-Object System.Diagnostics.ProcessStartInfo
+          $psi.FileName = $exe
+          $psi.Arguments = 'join ${{ inputs.code }} --name "GitHub Windows" --person CI --approve terminal'
+          $psi.RedirectStandardInput = $true
+          $psi.UseShellExecute = $false
+          $p = [System.Diagnostics.Process]::Start($psi)
+          $end = (Get-Date).AddMinutes(${{ inputs.minutes }})
+          while ((Get-Date) -lt $end -and -not $p.HasExited) { Start-Sleep -Seconds 1; $p.StandardInput.WriteLine("a") }
+          if (-not $p.HasExited) { $p.Kill() }
+          exit 0
