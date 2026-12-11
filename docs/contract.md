@@ -75,6 +75,10 @@ Paths: `~` means the home folder; a relative path starts from the home folder.
 
 Codes are 8 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789`. Show them as `ABCD-EFGH`; the API ignores dashes, spaces and case.
 
+### Room codes
+
+A room code is an invite many computers can use (`invites.max_uses` up to 500, `uses` counts joins, `used_at` is set only when it is full). Owners make one with the RPC `create_room_code(max_uses, hours)` (default 50 computers, 4 hours) or the MCP tool `add_computer` with `people`. Claiming a use is one database statement (`claim_invite`), so a full or expired code never works. `invites` is in the Realtime publication so the website can show "N joined" live.
+
 ## Install lines (what the owner sends the other person)
 
 - Mac or Linux: `curl -fsSL https://bridgeai-app.vercel.app/install.sh | sh -s CODE`
@@ -89,6 +93,8 @@ They install to `~/.bridge/bin/bridge` and run `bridge join CODE`.
 `POST /api/mcp`, Streamable HTTP, JSON responses. Auth: `Authorization: Bearer brg_...`, or `?key=brg_...` for clients that cannot set headers.
 
 Tools: `list_computers`, `add_computer`, `run_command`, `read_file`, `list_folder`, `write_file`, `screenshot`, `ask_claude`, `check_request`.
+
+`computer: "everyone"` sends `run_command`, `read_file`, `list_folder` or `screenshot` to every online computer at once: one request row per computer, inserted together. Each person still answers their own popup.
 
 Add to Claude Code:
 
