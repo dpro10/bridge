@@ -123,7 +123,7 @@ export default function Home() {
             <ul className="mt-9 flex flex-wrap gap-x-6 gap-y-2 text-[15px] text-ink-2">
               <li className="flex items-center gap-2">
                 <span className="size-1.5 rounded-full bg-accent" aria-hidden />
-                One line adds a computer
+                One link adds a computer
               </li>
               <li className="flex items-center gap-2">
                 <span className="size-1.5 rounded-full bg-accent" aria-hidden />
@@ -145,7 +145,7 @@ export default function Home() {
           <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 lg:py-28">
             <p className="label-caps text-accent-ink">How it works</p>
             <h2 className="mt-4 max-w-3xl font-display text-4xl leading-[1.02] sm:text-5xl">
-              Two pasted lines. Then just ask.
+              Send a link. Connect your AI. Then just ask.
             </h2>
 
             <ol className="mt-14 divide-y divide-line border-y border-line">
@@ -155,15 +155,16 @@ export default function Home() {
                   <div>
                     <h3 className="text-2xl font-bold tracking-tight">Add a computer</h3>
                     <p className="mt-3 text-[17px] leading-relaxed text-muted">
-                      Make an invite on your dashboard and send the line to the person at that computer. They paste
-                      it into Terminal on a Mac or Linux, or PowerShell on Windows. For a whole room, one room code
-                      lets many computers join.
+                      Make an invite on your dashboard, or ask your AI for one, and text the link to the person at
+                      that computer. The link shows them three steps for their Mac, Windows or Linux computer, with
+                      one line to paste. For a whole room, one room code lets many computers join.
                     </p>
                   </div>
                 </div>
                 <div className="space-y-4 self-center">
-                  <StaticCode label="Mac or Linux">{`curl -fsSL ${SITE}/install.sh | sh -s K7QMR4TX`}</StaticCode>
-                  <StaticCode label="Windows PowerShell">{`$env:BRIDGE_CODE='K7QMR4TX'; irm ${SITE}/install.ps1 | iex`}</StaticCode>
+                  <StaticCode label="The link you send">{`${SITE}/j/K7QM-R4TX`}</StaticCode>
+                  <StaticCode label="What they paste on a Mac or Linux">{`curl -fsSL ${SITE}/install.sh | sh -s K7QMR4TX`}</StaticCode>
+                  <StaticCode label="Or on Windows, in PowerShell">{`$env:BRIDGE_CODE='K7QMR4TX'; irm ${SITE}/install.ps1 | iex`}</StaticCode>
                 </div>
               </li>
 
