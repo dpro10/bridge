@@ -17,26 +17,24 @@ export async function POST(req: Request) {
   }
 
   const db = admin();
-  const now = new Date().toISOString();
 
-  // Claim the invite in one step, so two computers can never use the same code.
-  const { data: invite } = await db
-    .from("invites")
-    .update({ used_at: now })
-    .eq("code", code)
-    .is("used_at", null)
-    .gt("expires_at", now)
-    .select("owner_id")
-    .maybeSingle();
+  // Claim one use of the code in one database statement, so a used, full or expired code never works.
+  const { data: ownerId } = await db.rpc("claim_invite", { p_code: code });
 
-  if (!invite) {
-    const { data: existing } = await db.from("invites").select("used_at").eq("code", code).maybeSingle();
+  if (!ownerId) {
+    const { data: existing } = await db
+      .from("invites")
+      .select("uses, max_uses, expires_at")
+      .eq("code", code)
+      .maybeSingle();
     if (!existing) return fail(404, "No invite has that code. Check it and try again.");
-    if (existing.used_at) return fail(410, "That code was already used. Ask for a new one.");
-    return fail(410, "That code expired. Ask for a new one.");
+    if (Date.parse(existing.expires_at) <= Date.now()) return fail(410, "That code expired. Ask for a new one.");
+    if (existing.max_uses > 1) return fail(410, "That room code is full. Ask for a new one.");
+    return fail(410, "That code was already used. Ask for a new one.");
   }
 
-  const unclaim = () => db.from("invites").update({ used_at: null }).eq("code", code);
+  const invite = { owner_id: ownerId as string };
+  const unclaim = () => db.rpc("release_invite", { p_code: code });
 
   const { data: owner } = await db.from("owners").select("name").eq("id", invite.owner_id).single();
 
@@ -72,7 +70,7 @@ export async function POST(req: Request) {
   }
 
   await db.from("computers").update({ device_user: user.user.id }).eq("id", computer.id);
-  await db.from("invites").update({ computer_id: computer.id }).eq("code", code);
+  await db.from("invites").update({ computer_id: computer.id }).eq("code", code).eq("max_uses", 1);
 
   return Response.json({
     computer_id: computer.id,

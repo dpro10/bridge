@@ -44,7 +44,8 @@ const INSTRUCTIONS = `Bridge lets you work on other computers, with permission. 
 
 const computerArg = {
   type: "string",
-  description: "Computer name or id from list_computers. Leave it out when there is only one computer.",
+  description:
+    'Computer name or id from list_computers. Leave it out when there is only one computer. Use "everyone" to ask every online computer at once (each person gets their own popup).',
 };
 const reasonArg = {
   type: "string",
@@ -60,8 +61,14 @@ const TOOLS = [
   {
     name: "add_computer",
     description:
-      "Make a one-time invite (works once, for 24 hours) and get the line the other person pastes into Terminal or PowerShell to join.",
-    inputSchema: { type: "object", properties: {} },
+      "Make an invite and get the line the other person pastes into Terminal or PowerShell to join. By default it works once, for 24 hours. For a room full of people, set people to make one room code many computers can use.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        people: { type: "number", description: "How many computers can join with this code. Default 1. Up to 500 for a room code." },
+        hours: { type: "number", description: "How long the code works. Default 24 for one computer, 4 for a room code. Max 72." },
+      },
+    },
   },
   {
     name: "run_command",
@@ -435,6 +442,105 @@ function clampSeconds(v: unknown, dflt: number, max: number): number {
 
 // ---------- tools ----------
 
+// Turns a tool call into a request kind and input, or an error sentence.
+function buildRequest(name: string, args: Record<string, unknown>): { kind: string; input: Record<string, unknown> } | string {
+  switch (name) {
+    case "run_command": {
+      const command = str(args.command, 20_000).trim();
+      if (!command) return "Give the command to run.";
+      const input: Record<string, unknown> = { command, timeout: clampSeconds(args.timeout_seconds, 120, 900) };
+      if (str(args.cwd).trim()) input.cwd = str(args.cwd, 1000).trim();
+      return { kind: "run", input };
+    }
+    case "read_file": {
+      const path = str(args.path, 2000).trim();
+      if (!path) return "Give the file path.";
+      return { kind: "read", input: { path } };
+    }
+    case "list_folder":
+      return { kind: "list", input: { path: str(args.path, 2000).trim() || "~" } };
+    case "write_file": {
+      const path = str(args.path, 2000).trim();
+      if (!path) return "Give the path to save to.";
+      if (typeof args.content !== "string") return "Give the text to save.";
+      if (args.content.length > 1_000_000) return "That is too much text for one file (limit 1,000,000 characters).";
+      return { kind: "write", input: { path, content: args.content, overwrite: args.overwrite === true } };
+    }
+    case "screenshot":
+      return { kind: "screen", input: {} };
+    case "ask_claude": {
+      const task = str(args.task, 20_000).trim();
+      if (!task) return "Give the job for Claude.";
+      const input: Record<string, unknown> = { task, timeout: clampSeconds(args.timeout_seconds, 900, 3600) };
+      if (str(args.cwd).trim()) input.cwd = str(args.cwd, 1000).trim();
+      return { kind: "claude", input };
+    }
+  }
+  return `Unknown tool: ${name}`;
+}
+
+async function fetchRows(ids: string[]): Promise<Row[]> {
+  const { data } = await admin()
+    .from("requests")
+    .select("id, kind, input, status, approval, result, progress, error, created_at, decided_at, finished_at, computer_id")
+    .in("id", ids);
+  return (data ?? []) as Row[];
+}
+
+// Sends the same request to every online computer at once. Each person still gets their own popup.
+async function askEveryone(owner: Owner, kind: string, input: Record<string, unknown>, reason: string): Promise<ToolResult> {
+  const online = (await computersOf(owner)).filter(isOnline);
+  if (online.length === 0) return errorResult("No computers are online right now.");
+
+  const { data, error } = await admin()
+    .from("requests")
+    .insert(online.map((c) => ({ owner_id: owner.id, computer_id: c.id, kind, input, reason: reason || "No reason given." })))
+    .select("id");
+  if (error || !data) return errorResult("Could not send the requests. Try again.");
+
+  const ids = data.map((d) => d.id as string);
+  const until = Date.now() + WAIT_MS;
+  let rows = await fetchRows(ids);
+  while (rows.some((r) => !FINISHED.has(r.status)) && Date.now() < until) {
+    await sleep(300);
+    rows = await fetchRows(ids);
+  }
+
+  const byId = new Map(online.map((c) => [c.id, c]));
+  const parts: Content[] = [];
+  let images = 0;
+  let done = 0;
+  let denied = 0;
+  let open = 0;
+  let failed = 0;
+  for (const row of rows) {
+    const c = byId.get(row.computer_id);
+    if (!c) continue;
+    if (row.status === "done") done++;
+    else if (row.status === "denied") denied++;
+    else if (row.status === "failed" || row.status === "expired") failed++;
+    else open++;
+    const res = await describe(row, c);
+    for (const part of res.content) {
+      if (part.type === "image") {
+        if (images < 4) {
+          parts.push(part);
+          images++;
+        } else {
+          parts.push(text(`(Screenshot of "${c.name}" left out to keep this answer small. It is on the live view.)`));
+        }
+      } else {
+        parts.push(text(`[${c.name}] ${part.text.length > 4000 ? `${part.text.slice(0, 4000)}\n(cut to 4,000 characters)` : part.text}`));
+      }
+    }
+  }
+  const header =
+    `Asked ${online.length} online computer${online.length === 1 ? "" : "s"}: ${done} answered, ${denied} denied, ${failed} failed, ${open} still waiting.` +
+    (open ? " Use check_request with the request ids below for the ones still waiting." : "");
+  return { content: [text(header), ...parts] };
+}
+
+
 async function callTool(owner: Owner, name: string, args: Record<string, unknown>): Promise<ToolResult> {
   const reason = str(args.reason, 500).trim();
 
@@ -449,21 +555,30 @@ async function callTool(owner: Owner, name: string, args: Record<string, unknown
   }
 
   if (name === "add_computer") {
+    const people = clampSeconds(args.people, 1, 500);
+    const hours = clampSeconds(args.hours, people > 1 ? 4 : 24, 72);
+    const expires = new Date(Date.now() + hours * 3_600_000).toISOString();
     let code = "";
     for (let tries = 0; tries < 5 && !code; tries++) {
       const candidate = inviteCode();
-      const { error } = await admin().from("invites").insert({ code: candidate, owner_id: owner.id });
+      const { error } = await admin()
+        .from("invites")
+        .insert({ code: candidate, owner_id: owner.id, max_uses: people, expires_at: expires });
       if (!error) code = candidate;
     }
     if (!code) return errorResult("Could not make an invite. Try again.");
     const shown = `${code.slice(0, 4)}-${code.slice(4)}`;
+    const scope =
+      people > 1
+        ? `Room code ${shown} is ready. Up to ${people} computers can join with it in the next ${hours} hours. Put this on screen or send it to everyone:`
+        : `Invite ${shown} is ready. It works once, for ${hours} hours. Give the user this to send to the other person:`;
     return {
       content: [
         text(
-          `Invite ${shown} is ready. It works once, for 24 hours. Give the user this to send to the other person:\n\n` +
+          `${scope}\n\n` +
             `Mac or Linux (paste into Terminal):\n  curl -fsSL ${SITE}/install.sh | sh -s ${shown}\n\n` +
             `Windows (paste into PowerShell):\n  $env:BRIDGE_CODE='${shown}'; irm ${SITE}/install.ps1 | iex\n\n` +
-            `Bridge stays on while that window is open. They will see a popup for every request. Their computer appears in list_computers once it joins.`,
+            `Bridge stays on while that window is open. Each person sees a popup for every request. New computers appear in list_computers once they join.`,
         ),
       ],
     };
@@ -484,45 +599,22 @@ async function callTool(owner: Owner, name: string, args: Record<string, unknown
     return describe(row ?? first, c as Computer);
   }
 
+  if (typeof args.computer === "string" && /^(everyone|everybody|all|all computers|every computer)$/i.test(args.computer.trim())) {
+    const one = buildRequest(name, args);
+    if (typeof one === "string") return errorResult(one);
+    if (!["run", "read", "list", "screen"].includes(one.kind)) {
+      return errorResult("Only run_command, read_file, list_folder and screenshot can go to everyone at once.");
+    }
+    return askEveryone(owner, one.kind, one.input, reason);
+  }
+
   const picked = await pickComputer(owner, args.computer);
   if (typeof picked === "string") return errorResult(picked);
   const c = picked;
 
-  switch (name) {
-    case "run_command": {
-      const command = str(args.command, 20_000).trim();
-      if (!command) return errorResult("Give the command to run.");
-      const input: Record<string, unknown> = { command, timeout: clampSeconds(args.timeout_seconds, 120, 900) };
-      if (str(args.cwd).trim()) input.cwd = str(args.cwd, 1000).trim();
-      return ask(owner, c, "run", input, reason);
-    }
-    case "read_file": {
-      const path = str(args.path, 2000).trim();
-      if (!path) return errorResult("Give the file path.");
-      return ask(owner, c, "read", { path }, reason);
-    }
-    case "list_folder": {
-      const path = str(args.path, 2000).trim() || "~";
-      return ask(owner, c, "list", { path }, reason);
-    }
-    case "write_file": {
-      const path = str(args.path, 2000).trim();
-      if (!path) return errorResult("Give the path to save to.");
-      if (typeof args.content !== "string") return errorResult("Give the text to save.");
-      if (args.content.length > 1_000_000) return errorResult("That is too much text for one file (limit 1,000,000 characters).");
-      return ask(owner, c, "write", { path, content: args.content, overwrite: args.overwrite === true }, reason);
-    }
-    case "screenshot":
-      return ask(owner, c, "screen", {}, reason);
-    case "ask_claude": {
-      const task = str(args.task, 20_000).trim();
-      if (!task) return errorResult("Give the job for Claude.");
-      const input: Record<string, unknown> = { task, timeout: clampSeconds(args.timeout_seconds, 900, 3600) };
-      if (str(args.cwd).trim()) input.cwd = str(args.cwd, 1000).trim();
-      return ask(owner, c, "claude", input, reason);
-    }
-  }
-  return errorResult(`Unknown tool: ${name}`);
+  const one = buildRequest(name, args);
+  if (typeof one === "string") return errorResult(one);
+  return ask(owner, c, one.kind, one.input, reason);
 }
 
 // ---------- JSON-RPC ----------
