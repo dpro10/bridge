@@ -15,8 +15,8 @@ import { ConnectAiCard } from "./connect-ai-card";
 import { Feed } from "./feed";
 import { TryItCard } from "./try-it-card";
 
-// The big-screen /live page is not built yet; turn this on when it is.
-const LIVE_VIEW_READY = false;
+// Shows the link to the big-screen /live page.
+const LIVE_VIEW_READY = true;
 
 export function DashboardSkeleton() {
   return (
