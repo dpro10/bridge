@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>Bridge</string>
+	<key>CFBundleExecutable</key>
+	<string>Bridge</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.diegoprozzi.bridge</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Bridge</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.1.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.diegoprozzi.bridge.join</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>bridge</string>
+			</array>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+		</dict>
+	</array>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.utilities</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>13.0</string>
+	<key>LSMultipleInstancesProhibited</key>
+	<true/>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<key>NSSupportsAutomaticTermination</key>
+	<false/>
+	<key>NSSupportsSuddenTermination</key>
+	<false/>
+	<key>NSHumanReadableCopyright</key>
+	<string>Bridge. You approve every request.</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Bridge controls another app only when you allow a request that needs it.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Bridge opens files on your Desktop only for requests you allow.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Bridge opens files in Documents only for requests you allow.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Bridge opens files in Downloads only for requests you allow.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>Bridge opens files on removable drives only for requests you allow.</string>
+	<key>NSNetworkVolumesUsageDescription</key>
+	<string>Bridge opens files on network drives only for requests you allow.</string>
+</dict>
+</plist>
